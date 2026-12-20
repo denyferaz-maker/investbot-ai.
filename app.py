@@ -1,9 +1,9 @@
 import streamlit as st
 import pandas as pd
 import json, pathlib, requests
-st.set_page_config(page_title='InvestBot 5.0',layout='centered')
-st.title('InvestBot | Laboratório de estratégias')
-st.info('Capital virtual: R$ 500. Nenhuma ordem real. Painel histórico, sem atualização automática.')
+st.set_page_config(page_title='InvestBot 6.0',layout='centered')
+st.title('InvestBot 6.0 | Simulação')
+st.info('Capital virtual: R$ 500. Nenhuma ordem real. Histórico de testes e carteira diária virtual.')
 f=st.file_uploader('Resultados JSON completos (opcional)',type='json')
 p=pathlib.Path(__file__).with_name('InvestBot_5_resultados.json')
 r=json.load(f if f else p.open())
@@ -60,3 +60,22 @@ if state.exists():
 else:
  st.info('Aguardando primeira execução bem-sucedida. Capital inicial virtual R$ 500.')
 st.caption('Fonte experimental Yahoo Finance, não oficial B3. Sem garantia de disponibilidade ou execução. Nenhuma ordem real.')
+
+if state.exists() and not h.empty:
+ st.metric('Saldo disponível',f"R$ {s['cash']:.2f}")
+ st.metric('Retorno da carteira diária',f"{(h.iloc[-1].equity/500-1)*100:.2f}%")
+ st.write('Bloqueio de risco:', 'Ativo' if s['halt'] else 'Inativo')
+ st.download_button('Baixar relatório diário',h.to_csv(index=False),'investbot_diario.csv','text/csv')
+ if st.button('Comparar carteira diária com CDI'):
+  try:
+   a=pd.Timestamp(h.iloc[0].date); b=pd.Timestamp(h.iloc[-1].date)
+   resp=requests.get('https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados',params={'formato':'json','dataInicial':a.strftime('%d/%m/%Y'),'dataFinal':b.strftime('%d/%m/%Y')},timeout=20)
+   resp.raise_for_status()
+   d=pd.DataFrame(resp.json())
+   d['data']=pd.to_datetime(d.data,dayfirst=True)
+   rates=pd.to_numeric(d.valor)/100
+   if d.data.duplicated().any() or not rates.between(0,.01).all() or not set(pd.to_datetime(h.date)).issubset(set(d.data)): raise ValueError('Cobertura ou taxas inválidas')
+   cdi=500*(1+rates[d.data>a]).prod()
+   st.metric('CDI bruto desde primeiro fechamento',f'R$ {cdi:.2f}')
+   st.metric('Diferença frente ao CDI',f'R$ {h.iloc[-1].equity-cdi:.2f}')
+  except Exception as e: st.warning(f'CDI indisponível: {e}')

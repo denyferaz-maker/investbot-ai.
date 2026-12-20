@@ -32,11 +32,20 @@ def run():
  data={t:d.loc[:day].copy() for t,d in data.items()}
  print('Pregao comum selecionado:',day)
  if (pd.Timestamp.now(tz='America/Sao_Paulo').date()-day.date()).days>4: raise RuntimeError('Dados antigos')
- date=str(day.date())
- if s['history'] and s['history'][-1]['date']>=date: return
+ days=common[common>pd.Timestamp(s['history'][-1]['date'])] if s['history'] else common[-1:]
+ if s['history'] and pd.Timestamp(s['history'][-1]['date']) not in common: raise RuntimeError('Histórico fora da cobertura')
  if s['history']:
   prev=pd.Timestamp(s['history'][-1]['date'])
-  if any(len(d.loc[(d.index>prev)&(d.index<=day)])!=1 for d in data.values()): raise RuntimeError('Pregões faltantes: revisão necessária')
+  if any(not d.loc[(d.index>prev)&(d.index<=day)].index.equals(days) for d in data.values()): raise RuntimeError('Cotações divergentes entre ativos')
+ for session in days:
+  step(s,{t:d.loc[:session].copy() for t,d in data.items()},session)
+  print(json.dumps(s['history'][-1]))
+ if len(days):
+  tmp=P.with_suffix('.tmp')
+  tmp.write_text(json.dumps(s,indent=2,allow_nan=False))
+  tmp.replace(P)
+def step(s,data,day):
+ date=str(day.date())
  p=s['position']; order=s['pending']; s['pending']=None
  if order:
   t=order['ticker']; price=float(data[t].loc[day,'Open'])
@@ -65,6 +74,4 @@ def run():
    if prob>=.55 and z.trend>0 and z.mom>0 and z.volume>=1 and z.vol<=.04: candidates.append((prob,t))
   if candidates: s['pending']={'side':'BUY','ticker':max(candidates)[1]}
  s['history'].append({'date':date,'equity':round(equity,2),'cash':round(s['cash'],2),'signal':s['pending'],'halt':s['halt']})
- P.write_text(json.dumps(s,indent=2,allow_nan=False))
- print(json.dumps(s['history'][-1]))
 if __name__=='__main__': run()

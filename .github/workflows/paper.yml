@@ -1,0 +1,33 @@
+name: InvestBot paper
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 22 * * 1-5'
+permissions:
+  contents: write
+concurrency:
+  group: paper-bot
+  cancel-in-progress: false
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas scikit-learn yfinance
+      - run: python -m py_compile paper_bot.py app.py
+      - run: python paper_bot.py
+      - run: |
+          git config user.name investbot-paper
+          git config user.email investbot-paper@users.noreply.github.com
+          git add paper_state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Atualizar simulação virtual"
+            git push
+          fi
+      - if: always()
+        run: |
+          echo 'Simulação virtual — consulte o histórico e os logs para verificar o resultado.' >> "$GITHUB_STEP_SUMMARY"

@@ -15,8 +15,22 @@ def run():
   if d.empty: raise RuntimeError('Sem cotação: '+t)
   d.index=d.index.tz_localize(None).normalize()
   data[t]=d
- day=min(d.index[-1] for d in data.values())
- if any(d.index[-1]!=day for d in data.values()): raise RuntimeError('Datas divergentes')
+ # Use only a shared completed session; never mix dates or use future rows.
+ common=None
+ for t,d in data.items():
+  d=d.sort_index(); d=d.loc[~d.index.duplicated(keep='last')]
+  data[t]=d
+  print(t, 'ultima cotacao:', d.index[-1])
+  common=d.index if common is None else common.intersection(d.index)
+ if common.empty: raise RuntimeError('Sem pregao comum')
+ now=pd.Timestamp.now(tz='America/Sao_Paulo')
+ cutoff=pd.Timestamp(now.date())
+ if now.hour<19: cutoff-=pd.Timedelta(days=1)
+ common=common[common<=cutoff]
+ if common.empty: raise RuntimeError('Sem pregao encerrado comum')
+ day=common.max()
+ data={t:d.loc[:day].copy() for t,d in data.items()}
+ print('Pregao comum selecionado:',day)
  if (pd.Timestamp.now(tz='America/Sao_Paulo').date()-day.date()).days>4: raise RuntimeError('Dados antigos')
  date=str(day.date())
  if s['history'] and s['history'][-1]['date']>=date: return

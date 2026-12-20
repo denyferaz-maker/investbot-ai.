@@ -2,12 +2,12 @@ import streamlit as st
 import pandas as pd
 import json, pathlib, requests
 st.set_page_config(page_title='InvestBot 5.0',layout='centered')
-st.title('InvestBot 5.0 | Simulação')
+st.title('InvestBot | Laboratório de estratégias')
 st.info('Capital virtual: R$ 500. Nenhuma ordem real. Painel histórico, sem atualização automática.')
 f=st.file_uploader('Resultados JSON completos (opcional)',type='json')
 p=pathlib.Path(__file__).with_name('InvestBot_5_resultados.json')
 r=json.load(f if f else p.open())
-n=st.selectbox('Estratégia',list(r)); k=st.selectbox('Período',list(r[n])); v=r[n][k]
+n=st.selectbox('Estratégia',list(r)); k=st.selectbox('Período',list(r[n]), index=list(r[n]).index('Completo') if 'Completo' in r[n] else 0); v=r[n][k]
 st.metric('Patrimônio virtual',f"R$ {v['final']:.2f}")
 st.metric('Rentabilidade',f"{(v['final']/500-1)*100:.2f}%")
 st.metric('Queda máxima',f"{v['dd']:.2f}%")
@@ -20,12 +20,25 @@ else:
  a,b=pd.to_datetime(v['start']),pd.to_datetime(v['end'])
  st.write('Ordens simuladas:',v['orders'])
  st.caption('Resumo histórico. Importe o JSON original para visualizar a curva diária e todas as ordens.')
-if st.button('Consultar CDI oficial'):
+st.subheader('Comparação de preservação de capital')
+st.caption('Combinação contábil de dois resultados independentes, não um backtest com orçamento reduzido.')
+w=st.slider('Parcela teórica em CDI (%)',0,100,80)/100
+if st.button('Consultar CDI oficial e comparar'):
  try:
   u='https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados'
   resp=requests.get(u,params={'formato':'json','dataInicial':a.strftime('%d/%m/%Y'),'dataFinal':b.strftime('%d/%m/%Y')},timeout=20); resp.raise_for_status()
   d=pd.DataFrame(resp.json()); d['data']=pd.to_datetime(d.data,dayfirst=True); d=d.sort_values('data')
   if d.empty or (d.data.min()-a).days>4 or (b-d.data.max()).days>4: raise ValueError('Cobertura insuficiente')
-  st.metric('CDI bruto',f"R$ {500*(1+pd.to_numeric(d.valor)/100).prod():.2f}")
+  if d.data.duplicated().any(): raise ValueError('Datas duplicadas')
+  rates=pd.to_numeric(d.valor,errors='raise')/100
+  if not rates.between(0,0.01).all(): raise ValueError('Taxas fora da faixa esperada')
+  if 'curve' in v and not set(c.Data).issubset(set(d.data)): raise ValueError('Faltam taxas em pregões do histórico')
+  cdi=500*(1+rates).prod()
+  mix=w*cdi+(1-w)*v['final']
+  st.metric('CDI bruto',f'R$ {cdi:.2f}')
+  st.metric('Combinação teórica',f'R$ {mix:.2f}',f'{(mix/500-1)*100:.2f}%')
+  st.metric('Diferença frente ao CDI',f'R$ {mix-cdi:.2f}')
+  st.bar_chart(pd.DataFrame({'Patrimônio':[v['final'],mix,cdi]},index=['Estratégia','Combinação','CDI']))
+  st.caption(f'{len(d)} taxas recebidas. Sem impostos, sem rebalanceamento e sem simulação de lotes inteiros para a parcela de Bolsa.')
  except Exception as e: st.warning(f'CDI indisponível ou incompleto: {e}')
 st.caption('Resultados históricos não garantem retorno futuro. Cotações não ajustadas por eventos corporativos; sem impostos.')

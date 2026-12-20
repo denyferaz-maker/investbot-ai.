@@ -42,3 +42,21 @@ if st.button('Consultar CDI oficial e comparar'):
   st.caption(f'{len(d)} taxas recebidas. Sem impostos, sem rebalanceamento e sem simulação de lotes inteiros para a parcela de Bolsa.')
  except Exception as e: st.warning(f'CDI indisponível ou incompleto: {e}')
 st.caption('Resultados históricos não garantem retorno futuro. Cotações não ajustadas por eventos corporativos; sem impostos.')
+
+st.divider()
+st.subheader('Carteira virtual diária — experimental')
+state=pathlib.Path(__file__).with_name('paper_state.json')
+if state.exists():
+ s=json.loads(state.read_text())
+ h=pd.DataFrame(s['history'])
+ if not h.empty:
+  st.metric('Patrimônio da simulação diária',f"R$ {h.iloc[-1].equity:.2f}")
+  st.caption('Último pregão processado: '+str(h.iloc[-1].date))
+  st.line_chart(h.set_index('date').equity)
+  st.dataframe(h)
+ st.write('Posição:',s['position'])
+ st.write('Sinal para próximo pregão:',s['pending'])
+ st.dataframe(pd.DataFrame(s['orders']))
+else:
+ st.info('Aguardando primeira execução bem-sucedida. Capital inicial virtual R$ 500.')
+st.caption('Fonte experimental Yahoo Finance, não oficial B3. Sem garantia de disponibilidade ou execução. Nenhuma ordem real.')

@@ -1,0 +1,86 @@
+{
+  "Híbrido IA": {
+    "2023": {
+      "final": 500,
+      "dd": 0,
+      "halt": false,
+      "orders": 0,
+      "start": "2023-01-02",
+      "end": "2023-12-28"
+    },
+    "2024": {
+      "final": 500,
+      "dd": 0,
+      "halt": false,
+      "orders": 0,
+      "start": "2024-01-02",
+      "end": "2024-12-30"
+    },
+    "2025": {
+      "final": 503.49,
+      "dd": 0.16,
+      "halt": false,
+      "orders": 2,
+      "start": "2025-01-02",
+      "end": "2025-12-30"
+    },
+    "2026": {
+      "final": 500,
+      "dd": 0,
+      "halt": false,
+      "orders": 0,
+      "start": "2026-01-02",
+      "end": "2026-12-18"
+    },
+    "Completo": {
+      "final": 503.49,
+      "dd": 0.16,
+      "halt": false,
+      "orders": 2,
+      "start": "2023-01-02",
+      "end": "2026-12-18"
+    }
+  },
+  "Técnico sem IA": {
+    "2023": {
+      "final": 515.71,
+      "dd": 2.46,
+      "halt": false,
+      "orders": 19,
+      "start": "2023-01-02",
+      "end": "2023-12-28"
+    },
+    "2024": {
+      "final": 487.16,
+      "dd": 2.86,
+      "halt": false,
+      "orders": 22,
+      "start": "2024-01-02",
+      "end": "2024-12-30"
+    },
+    "2025": {
+      "final": 499.08,
+      "dd": 4.11,
+      "halt": false,
+      "orders": 26,
+      "start": "2025-01-02",
+      "end": "2025-12-30"
+    },
+    "2026": {
+      "final": 519.63,
+      "dd": 1.62,
+      "halt": false,
+      "orders": 16,
+      "start": "2026-01-02",
+      "end": "2026-12-18"
+    },
+    "Completo": {
+      "final": 490.13,
+      "dd": 5.32,
+      "halt": true,
+      "orders": 52,
+      "start": "2023-01-02",
+      "end": "2026-12-18"
+    }
+  }
+}

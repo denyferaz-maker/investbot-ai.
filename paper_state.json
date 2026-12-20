@@ -1,0 +1,17 @@
+{
+  "cash": 500.0,
+  "position": null,
+  "pending": null,
+  "history": [
+    {
+      "date": "2026-12-17",
+      "equity": 500.0,
+      "cash": 500.0,
+      "signal": null,
+      "halt": false
+    }
+  ],
+  "orders": [],
+  "peak": 500.0,
+  "halt": false
+}

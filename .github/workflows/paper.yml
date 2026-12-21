@@ -2,6 +2,8 @@ name: InvestBot paper
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
   schedule:
     - cron: '30 22 * * 1-5'
 
@@ -28,18 +30,20 @@ jobs:
         run: pip install pandas scikit-learn yfinance
 
       - name: Verificar codigo
-        run: python -m py_compile paper_bot.py app.py
+        run: python -m py_compile paper_bot.py app.py paper_report.py
 
       - name: Executar testes
-        run: python -m unittest -v test_paper_bot
+        run: python -m unittest -v test_paper_bot test_paper_report
 
       - name: Executar simulacao virtual
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: python paper_bot.py
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
       - name: Salvar resultados
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           git config user.name investbot-paper
           git config user.email investbot-paper@users.noreply.github.com
@@ -50,7 +54,7 @@ jobs:
           fi
 
       - name: Diagnosticar notificacao Telegram
-        if: always()
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -125,14 +129,12 @@ jobs:
           telegram("getChat", {"chat_id": chat_id})
           print("Validacao do Chat ID: OK")
 
-          mensagem = (
-              "InvestBot 6.0 Denise\n"
-              "Modo: SIMULACAO VIRTUAL\n"
-              "Capital inicial: R$ 500,00\n"
-              f"Status da simulacao: {status}\n"
-              "Conexao Telegram validada.\n"
-              "Nenhuma operacao real autorizada."
-          )
+          from paper_report import report
+          from pathlib import Path
+          if status == "success":
+              mensagem = report(json.loads(Path("paper_state.json").read_text()))
+          else:
+              mensagem = "InvestBot 7.0: falha na simulacao. Consulte GitHub Actions. Nenhuma ordem real."
 
           telegram("sendMessage", {
               "chat_id": chat_id,
@@ -145,6 +147,6 @@ jobs:
       - name: Resumo da execucao
         if: always()
         run: |
-          echo "InvestBot 6.0 - Simulacao virtual" >> "$GITHUB_STEP_SUMMARY"
+          echo "InvestBot 7.0 - Simulacao virtual" >> "$GITHUB_STEP_SUMMARY"
           echo "Capital inicial: R$ 500,00 virtuais" >> "$GITHUB_STEP_SUMMARY"
           echo "Status: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"

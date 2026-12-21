@@ -1,4 +1,4 @@
-import json, pathlib, datetime as dt
+import json, pathlib, datetime as dt, math
 import pandas as pd
 import yfinance as yf
 from sklearn.ensemble import RandomForestClassifier
@@ -37,10 +37,22 @@ def run():
  if s['history']:
   prev=pd.Timestamp(s['history'][-1]['date'])
   if any(not d.loc[(d.index>prev)&(d.index<=day)].index.equals(days) for d in data.values()): raise RuntimeError('Cotações divergentes entre ativos')
+ # Benchmark uses the same completed sessions and starts at the first recorded close.
+ try: benchmark=yf.Ticker('^BVSP').history(period='2y',auto_adjust=False)
+ except Exception: benchmark=pd.DataFrame()
+ if not benchmark.empty:
+  benchmark.index=benchmark.index.tz_localize(None).normalize()
+  benchmark=benchmark.loc[~benchmark.index.duplicated(keep='last'),'Close']
+ else: benchmark=pd.Series(dtype=float)
  for session in days:
   step(s,{t:d.loc[:session].copy() for t,d in data.items()},session)
   print(json.dumps(s['history'][-1]))
- if len(days):
+ changed=bool(len(days))
+ for row in s['history']:
+  value=benchmark.get(pd.Timestamp(row['date']))
+  if value is not None and math.isfinite(float(value)) and float(value)>0 and row.get('ibov_close')!=float(value):
+   row['ibov_close']=float(value); changed=True
+ if changed:
   tmp=P.with_suffix('.tmp')
   tmp.write_text(json.dumps(s,indent=2,allow_nan=False))
   tmp.replace(P)
@@ -51,18 +63,23 @@ def step(s,data,day):
   t=order['ticker']; price=float(data[t].loc[day,'Open'])
   if order['side']=='SELL' and p and p['ticker']==t:
    s['cash']+=p['qty']*price*.999
-   s['orders'].append({'date':date,'side':'SELL','ticker':t,'qty':p['qty'],'price':price}); p=None
+   s['orders'].append({'date':date,'side':'SELL','ticker':t,'qty':p['qty'],'price':price,'reason':order.get('reason','Sinal anterior')}); p=None
   elif order['side']=='BUY' and not p and not s['halt']:
    q=int(min(250/(price*1.001),s['cash']/(price*1.001),2.5/(price*.03)))
    if q>0:
     s['cash']-=q*price*1.001; p={'ticker':t,'qty':q,'entry':price}
-    s['orders'].append({'date':date,'side':'BUY','ticker':t,'qty':q,'price':price})
+    s['orders'].append({'date':date,'side':'BUY','ticker':t,'qty':q,'price':price,'reason':order.get('reason','Sinal anterior')})
  s['position']=p
  equity=s['cash']+(p['qty']*float(data[p['ticker']].loc[day,'Close']) if p else 0)
  s['peak']=max(s['peak'],equity); s['halt']=s['halt'] or equity<=s['peak']*.95
+ reason='Sem sinal elegivel'
  if p:
   price=float(data[p['ticker']].loc[day,'Close'])
-  if s['halt'] or price<=p['entry']*.97 or price>=p['entry']*1.06: s['pending']={'side':'SELL','ticker':p['ticker']}
+  reason='Manter posicao'
+  if s['halt']: reason='Bloqueio patrimonial'
+  elif price<=p['entry']*.97: reason='Stop loss no fechamento'
+  elif price>=p['entry']*1.06: reason='Take profit no fechamento'
+  if reason!='Manter posicao': s['pending']={'side':'SELL','ticker':p['ticker'],'reason':reason}
  elif not s['halt']:
   candidates=[]
   for t,d in data.items():
@@ -72,6 +89,10 @@ def step(s,data,day):
    model=RandomForestClassifier(n_estimators=100,max_depth=4,min_samples_leaf=25,random_state=42,n_jobs=1)
    model.fit(train[x.columns],train.y); prob=float(model.predict_proba(x.iloc[[-1]])[0,1]); z=x.iloc[-1]
    if prob>=.55 and z.trend>0 and z.mom>0 and z.volume>=1 and z.vol<=.04: candidates.append((prob,t))
-  if candidates: s['pending']={'side':'BUY','ticker':max(candidates)[1]}
- s['history'].append({'date':date,'equity':round(equity,2),'cash':round(s['cash'],2),'signal':s['pending'],'halt':s['halt']})
+  if candidates:
+   prob,t=max(candidates)
+   reason=f'RF score {prob:.1%}; tendencia e momentum positivos; volume e volatilidade aprovados'
+   s['pending']={'side':'BUY','ticker':t,'reason':reason}
+ else: reason='Bloqueio patrimonial'
+ s['history'].append({'date':date,'equity':round(equity,2),'cash':round(s['cash'],2),'signal':s['pending'],'halt':s['halt'],'reason':reason})
 if __name__=='__main__': run()

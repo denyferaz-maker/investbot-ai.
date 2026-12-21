@@ -31,6 +31,9 @@ def benchmark(s):
         return None
     return 100*(h[-1]['ibov_close']/h[0]['ibov_close']-1)
 
+def br(value):
+    return f'{value:,.2f}'.replace(',', '_').replace('.', ',').replace('_', '.')
+
 def report(s):
     m=metrics(s)
     h=s.get('history', [])
@@ -38,20 +41,20 @@ def report(s):
     signal=s.get('pending')
     rate=f"{100*m['wins']/m['closed']:.1f}%" if m['closed'] else 'N/D'
     lines=[
-        'InvestBot 7.1 Denise | SIMULACAO VIRTUAL',
-        'Pregao: '+(h[-1]['date'] if h else 'sem historico'),
+        'InvestBot 7.2 Denise | SIMULAÇÃO VIRTUAL',
+        'Pregão: '+(h[-1]['date'] if h else 'sem historico'),
         'Capital inicial: R$ 500,00',
-        f"Patrimonio: R$ {m['equity']:.2f}",
+        f"Patrimônio: R$ {m['equity']:.2f}",
         f"Caixa: R$ {m['cash']:.2f}",
         f"Resultado total: R$ {m['profit']:+.2f} ({m['return_pct']:+.2f}%)",
         f"Resultado realizado: R$ {m['realized']:+.2f}",
-        f"Operacoes encerradas: {m['closed']} | ganhos: {m['wins']} | perdas: {m['losses']}",
+        f"Operações encerradas: {m['closed']} | ganhos: {m['wins']} | perdas: {m['losses']}",
         'Taxa de acerto: '+rate,
         f"Queda maxima: {m['drawdown']:.2f}%",
-        'Posicao: '+(f"{p['ticker']} x {p['qty']}" if p else 'nenhuma'),
-        'Proximo sinal: '+(f"{signal['side']} {signal['ticker']}" if signal else 'nenhum'),
+        'Posição: '+(f"{p['ticker']} x {p['qty']}" if p else 'nenhuma'),
+        'Próximo sinal: '+(f"{signal['side']} {signal['ticker']}" if signal else 'nenhum'),
         'Bloqueio de risco: '+('ATIVO' if s.get('halt') else 'inativo'),
-        'Nenhuma operacao real autorizada.'
+        'Nenhuma operação real autorizada.'
     ]
     ibov=benchmark(s)
     lines.append('Ibovespa: '+(f'{ibov:+.2f}% desde primeiro fechamento' if ibov is not None else 'N/D'))
@@ -62,7 +65,9 @@ def report(s):
         lines.append('Motivo: '+h[-1].get('reason','Nao registrado na versao anterior'))
     for o in s.get('orders', [])[-5:]:
         lines.append(f"{o['date']} {o['side']} {o['ticker']} x {o['qty']} @ R$ {o['price']:.2f}")
-    return '\n'.join(lines)
+    if h and h[-1].get('daily_loss'): lines.append('ALERTA: limite diário atingido no fechamento; saída na próxima abertura, se houver posição.')
+    import re
+    return '\n'.join(re.sub(r'(?<=\u005c$ )([+-]?\u005cd+\u005c.\u005cd{2})', lambda m: ('+' if m[1].startswith('+') else '')+br(float(m[1])), line) for line in lines)
 
 if __name__=='__main__':
     print(report(json.loads(Path('paper_state.json').read_text())))

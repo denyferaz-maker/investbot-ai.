@@ -158,7 +158,8 @@ def rank_assets(data):
   rows.append({'ticker':t,'score':score,'eligible':not failures,'reason':'; '.join(failures) if failures else 'Filtros aprovados'})
  return sorted(rows,key=lambda r:(r['score'] is not None,r['score'] or 0,r['ticker']),reverse=True)
 
-def step(s,data,day):
+def step(s,data,day,ranker=None):
+ capital=float(s.get('initial_capital',500.))
  date=str(day.date())
  p=s['position']; order=s['pending']; s['pending']=None
  if order:
@@ -167,7 +168,7 @@ def step(s,data,day):
    s['cash']+=p['qty']*price*.999
    s['orders'].append({'date':date,'side':'SELL','ticker':t,'qty':p['qty'],'price':price,'reason':order.get('reason','Sinal anterior')}); p=None
   elif order['side']=='BUY' and not p and not s['halt']:
-   q=int(min(250/(price*1.001),s['cash']/(price*1.001),2.5/(price*.03)))
+   q=int(min((capital*.5)/(price*1.001),s['cash']/(price*1.001),(capital*.005)/(price*.03)))
    if q>0:
     s['cash']-=q*price*1.001; p={'ticker':t,'qty':q,'entry':price}
     s['orders'].append({'date':date,'side':'BUY','ticker':t,'qty':q,'price':price,'reason':order.get('reason','Sinal anterior')})
@@ -186,11 +187,11 @@ def step(s,data,day):
   elif price>=p['entry']*1.06: reason='Take profit no fechamento'
   if reason!='Manter posicao': s['pending']={'side':'SELL','ticker':p['ticker'],'reason':reason}
  elif not s['halt'] and not daily_loss:
-  ranking=rank_assets(data)
+  ranking=(ranker or rank_assets)(data)
   candidates=[(r['score'],r['ticker']) for r in ranking if r['eligible']]
   if candidates:
    prob,t=max(candidates)
-   reason=f'RF score {prob:.1%}; tendencia e momentum positivos; volume e volatilidade aprovados'
+   reason=f'Score {prob:.1%}; filtros da estrategia aprovados'
    s['pending']={'side':'BUY','ticker':t,'reason':reason}
  else: reason='Bloqueio patrimonial' if s['halt'] else 'Limite diario de perda de 1%'
  s['history'].append({'date':date,'equity':round(equity,2),'cash':round(s['cash'],2),'signal':s['pending'],'halt':s['halt'],'reason':reason,'daily_loss':daily_loss,'ranking':ranking})

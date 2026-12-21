@@ -36,6 +36,7 @@ def br(value):
     return f'{value:,.2f}'.replace(',', '_').replace('.', ',').replace('_', '.')
 
 def report(s):
+    capital=float(s.get('initial_capital',500.))
     m=metrics(s)
     h=s.get('history', [])
     p=s.get('position')

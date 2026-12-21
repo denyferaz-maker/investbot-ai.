@@ -33,7 +33,7 @@ jobs:
         run: python -m py_compile paper_bot.py app.py paper_report.py backtest.py
 
       - name: Executar testes
-        run: python -m unittest -v test_paper_bot test_paper_report test_backtest test_historical_eval
+        run: python -m unittest -v test_paper_bot test_paper_report test_backtest test_historical_eval test_v76
 
       - name: Executar simulacao virtual
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -134,7 +134,7 @@ jobs:
           if status == "success":
               mensagem = report(json.loads(Path("paper_state.json").read_text()))
           else:
-              mensagem = "InvestBot 7.4: falha na simulacao (possivel lacuna de cotacoes). Consulte GitHub Actions. Nenhuma ordem real."
+              mensagem = "InvestBot 7.6: falha na simulacao (possivel lacuna de cotacoes). Consulte GitHub Actions. Nenhuma ordem real."
 
           if status != "success" and Path("quote_error.txt").exists():
               mensagem += "\n" + Path("quote_error.txt").read_text()[:2500]
@@ -150,6 +150,6 @@ jobs:
       - name: Resumo da execucao
         if: always()
         run: |
-          echo "InvestBot 7.4 - Simulacao virtual" >> "$GITHUB_STEP_SUMMARY"
-          echo "Capital inicial: R$ 500,00 virtuais" >> "$GITHUB_STEP_SUMMARY"
+          echo "InvestBot 7.6 - Simulacao virtual" >> "$GITHUB_STEP_SUMMARY"
+          echo "Capital alvo: R$ 1.000,00 virtuais (aporte condicionado)" >> "$GITHUB_STEP_SUMMARY"
           echo "Status: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"

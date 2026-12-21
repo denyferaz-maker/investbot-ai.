@@ -133,7 +133,9 @@ def run():
  for session in days:
   step(s,{t:d.loc[:session].copy() for t,d in data.items()},session)
   print(json.dumps(s['history'][-1]))
+ from capital_migration import migrate
  changed=bool(len(days))
+ changed=migrate(s) or changed
  for row in s['history']:
   value=benchmark.get(pd.Timestamp(row['date']))
   if value is not None and math.isfinite(float(value)) and float(value)>0 and row.get('ibov_close')!=float(value):
@@ -175,7 +177,8 @@ def step(s,data,day,ranker=None):
  s['position']=p
  equity=s['cash']+(p['qty']*float(data[p['ticker']].loc[day,'Close']) if p else 0)
  s['peak']=max(s['peak'],equity); s['halt']=s['halt'] or equity<=s['peak']*.95
- daily_loss=bool(s['history'] and equity<=float(s['history'][-1]['equity'])*.99)
+ from capital_migration import adjusted_previous
+ daily_loss=bool(s['history'] and equity<=adjusted_previous(s)*.99)
  ranking=[]
  reason='Sem sinal elegivel'
  if p:

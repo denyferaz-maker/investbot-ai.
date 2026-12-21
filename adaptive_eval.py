@@ -7,7 +7,7 @@ from hybrid_eval import baselines
 from paper_report import metrics
 
 UNIVERSE=tuple(TICKERS)+('BBAS3.SA','BBDC4.SA','WEGE3.SA','ABEV3.SA')
-CONFIGS=[(stop,target,threshold) for stop in (.02,.03) for target in (.04,.06,.08) for threshold in (.55,.60)]
+CONFIGS=[(stop,target,threshold) for stop in (.02,.03) for target in (.04,.05,.06) for threshold in (.55,.60)]
 
 def regime(data):
     c=data['BOVA11.SA'].Close

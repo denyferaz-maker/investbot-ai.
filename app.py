@@ -1,8 +1,8 @@
 import streamlit as st
 import pandas as pd
 import json, pathlib, requests
-st.set_page_config(page_title='InvestBot 7.0',layout='centered')
-st.title('InvestBot 7.0 | Simulação')
+st.set_page_config(page_title='InvestBot 7.1',layout='centered')
+st.title('InvestBot 7.1 | Simulação')
 st.info('Capital virtual: R$ 500. Nenhuma ordem real. Histórico de testes e carteira diária virtual.')
 f=st.file_uploader('Resultados JSON completos (opcional)',type='json')
 p=pathlib.Path(__file__).with_name('InvestBot_5_resultados.json')
@@ -95,3 +95,11 @@ if state.exists():
    last=series.resample(freq).last().dropna()
    st.write(label+' — variacao entre fechamentos (%)')
    st.dataframe(last.pct_change().mul(100).dropna())
+
+if state.exists():
+ from paper_report import benchmark
+ ibov=benchmark(s)
+ st.metric('Ibovespa desde primeiro fechamento',f'{ibov:+.2f}%' if ibov is not None else 'N/D')
+ if not h.empty and 'ibov_close' in h and h.iloc[0].get('ibov_close',0)>0:
+  st.line_chart(pd.DataFrame({'Carteira':100*h.equity/h.iloc[0].equity,'Ibovespa':100*h.ibov_close/h.iloc[0].ibov_close,'Data':h.date}).set_index('Data'))
+ st.caption('Indice de referencia via Yahoo Finance; base 100 no primeiro fechamento, sem custos de replicacao.')

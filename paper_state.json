@@ -10,6 +10,16 @@
       "signal": null,
       "halt": false,
       "ibov_close": 165026.0
+    },
+    {
+      "date": "2026-12-18",
+      "equity": 500.0,
+      "cash": 500.0,
+      "signal": null,
+      "halt": false,
+      "reason": "Sem sinal elegivel",
+      "daily_loss": false,
+      "ibov_close": 165061.0
     }
   ],
   "orders": [],

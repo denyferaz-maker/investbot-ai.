@@ -13,3 +13,8 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(m['wins'],1)
         self.assertAlmostEqual(m['profit'],9.79)
         self.assertGreater(m['drawdown'],0)
+
+    def test_benchmark(self):
+        from paper_report import benchmark
+        self.assertIsNone(benchmark({'history':[{}]}))
+        self.assertAlmostEqual(benchmark({'history':[{'ibov_close':100},{'ibov_close':105}]}),5)

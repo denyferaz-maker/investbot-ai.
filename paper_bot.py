@@ -28,7 +28,7 @@ def recover_quotes(t,d,expected,fetch=None):
   except RuntimeError:
    pass
   try:
-   fresh=fetch(start=str(expected[0].date()),end=str((expected[-1]+pd.Timedelta(days=1)).date()),interval='1d',auto_adjust=False,repair=True,timeout=15)
+   fresh=fetch(start=str((expected[0]-pd.Timedelta(days=[0,7,30][attempt])).date()),end=str((expected[-1]+pd.Timedelta(days=[1,3,7][attempt])).date()),interval='1d',auto_adjust=False,repair=True,timeout=15)
    if fresh.empty: continue
    fresh.index=fresh.index.tz_localize(None).normalize()
    fresh=fresh.loc[~fresh.index.duplicated(keep='last')]
@@ -46,6 +46,37 @@ def recover_quotes(t,d,expected,fetch=None):
   except Exception as exc:
    print(t,'tentativa de recuperacao:',type(exc).__name__)
  return d
+
+CACHE=pathlib.Path('quote_cache.json')
+def load_cache():
+ if not CACHE.exists(): return {}
+ return json.loads(CACHE.read_text())
+
+def merge_cached(t,d,expected,cache):
+ for day in expected:
+  try:
+   validate_sessions({t:d},[day])
+   continue
+  except RuntimeError: pass
+  row=cache.get(t,{}).get(str(day.date()))
+  if not row: continue
+  fresh=pd.DataFrame([row],index=pd.DatetimeIndex([day]))
+  try: validate_sessions({t:fresh},[day])
+  except (RuntimeError,ValueError,TypeError,KeyError): continue
+  d=pd.concat([d.drop(index=day,errors='ignore'),fresh]).sort_index()
+  print(t,'cotacao em cache:',day.date())
+ return d
+
+def save_cache(data,expected,cache):
+ for t,d in data.items():
+  rows=cache.setdefault(t,{})
+  for day in expected:
+   validate_sessions({t:d},[day])
+   row=d.loc[day]
+   rows[str(day.date())]={k:float(row[k]) for k in ('Open','High','Low','Close','Volume') if k in row and pd.notna(row[k]) and math.isfinite(float(row[k]))}
+ tmp=CACHE.with_suffix('.tmp')
+ tmp.write_text(json.dumps(cache,allow_nan=False))
+ tmp.replace(CACHE)
 
 def run():
  s=json.loads(P.read_text()) if P.exists() else {'cash':500.,'position':None,'pending':None,'history':[],'orders':[],'peak':500.,'halt':False}
@@ -72,11 +103,13 @@ def run():
  expected=cal.sessions_in_range(start,cutoff).tz_localize(None)
  if len(expected)==0: raise RuntimeError('Sem sessoes previstas')
  required=expected if s['history'] else expected[-1:]
- data={t:recover_quotes(t,d,required) for t,d in data.items()}
+ cache=load_cache()
+ data={t:recover_quotes(t,merge_cached(t,d,required,cache),required) for t,d in data.items()}
  try: validate_sessions(data,required)
  except RuntimeError as exc:
   pathlib.Path('quote_error.txt').write_text(str(exc))
   raise
+ save_cache(data,required,cache)
  common=expected
  for d in data.values(): common=common.intersection(d.index)
  common=common[common<=cutoff]

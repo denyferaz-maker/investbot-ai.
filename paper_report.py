@@ -3,8 +3,9 @@ import json
 from pathlib import Path
 
 def metrics(s):
+    capital=float(s.get('initial_capital',500.))
     h=s.get('history', [])
-    equity=float(h[-1]['equity']) if h else 500.
+    equity=float(h[-1]['equity']) if h else capital
     buys={}
     results=[]
     for o in s.get('orders', []):
@@ -15,13 +16,13 @@ def metrics(s):
             b=buys.pop(t)
             if b['qty']==o['qty']:
                 results.append(o['qty']*(o['price']*.999-b['price']*1.001))
-    peak=500.
+    peak=capital
     dd=0.
     for row in h:
         peak=max(peak,row['equity'])
         dd=max(dd,1-row['equity']/peak)
-    return dict(equity=equity, cash=s['cash'], profit=equity-500,
-                return_pct=(equity/500-1)*100, drawdown=dd*100,
+    return dict(equity=equity, cash=s['cash'], profit=equity-capital,
+                return_pct=(equity/capital-1)*100, drawdown=dd*100,
                 wins=sum(x>0 for x in results), losses=sum(x<0 for x in results),
                 closed=len(results), realized=sum(results))
 
@@ -41,9 +42,9 @@ def report(s):
     signal=s.get('pending')
     rate=f"{100*m['wins']/m['closed']:.1f}%" if m['closed'] else 'N/D'
     lines=[
-        'InvestBot 7.4 Denise | SIMULAÇÃO VIRTUAL',
+        'InvestBot 7.5 Denise | SIMULAÇÃO VIRTUAL',
         'Pregão: '+(h[-1]['date'] if h else 'sem historico'),
-        'Capital inicial: R$ 500,00',
+        'Capital inicial: R$ '+br(capital),
         f"Patrimônio: R$ {m['equity']:.2f}",
         f"Caixa: R$ {m['cash']:.2f}",
         f"Resultado total: R$ {m['profit']:+.2f} ({m['return_pct']:+.2f}%)",

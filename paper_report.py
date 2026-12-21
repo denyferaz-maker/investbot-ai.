@@ -8,7 +8,7 @@ def metrics(s):
     equity=float(h[-1]['equity']) if h else capital
     event=s.get('capital_migration_v76',{})
     amount=float(event.get('amount',0))
-    if h and h[-1]['date']==event.get('after_date'): equity+=amount
+    if amount and h and h[-1]['date']==event['after_date']: equity+=amount
     buys={}
     results=[]
     for o in s.get('orders', []):

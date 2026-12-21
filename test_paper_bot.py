@@ -33,4 +33,20 @@ class PaperTests(unittest.TestCase):
   step(s,{t:pd.DataFrame({'Open':[25.],'Close':[23.5]},index=[day])},day)
   self.assertTrue(s['history'][-1]['daily_loss'])
   self.assertEqual(s['pending']['side'],'SELL')
+ def test_recover_quotes(self):
+  from paper_bot import recover_quotes, validate_sessions
+  days=pd.date_range('2026-12-17',periods=2)
+  old=pd.DataFrame({'Open':[25.],'Close':[26.]},index=days[:1])
+  fresh=pd.DataFrame({'Open':[99.,27.],'Close':[99.,28.]},index=days)
+  result=recover_quotes('X',old,days,fetch=lambda **kw:fresh.copy())
+  validate_sessions({'X':result},days)
+  self.assertEqual(result.loc[days[0],'Open'],25.)
+  self.assertEqual(result.loc[days[1],'Close'],28.)
+ def test_recovery_still_missing(self):
+  from paper_bot import recover_quotes, validate_sessions
+  days=pd.date_range('2026-12-17',periods=2)
+  old=pd.DataFrame({'Open':[25.],'Close':[26.]},index=days[:1])
+  result=recover_quotes('X',old,days,fetch=lambda **kw:pd.DataFrame())
+  with self.assertRaisesRegex(RuntimeError,'ausente'):
+   validate_sessions({'X':result},days)
 if __name__=='__main__': unittest.main()

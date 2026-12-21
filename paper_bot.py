@@ -17,6 +17,36 @@ def validate_sessions(data, expected):
     missing.append(f'{t}: {day.date()} preco invalido')
  if missing: raise RuntimeError('Cotacoes incompletas: '+'; '.join(missing))
 
+def recover_quotes(t,d,expected,fetch=None):
+ # Retry the same provider with an explicit date range; never synthesize prices.
+ if fetch is None:
+  fetch=lambda **kw: yf.Ticker(t).history(**kw)
+ for attempt in range(3):
+  try:
+   validate_sessions({t:d},expected)
+   return d
+  except RuntimeError:
+   pass
+  try:
+   fresh=fetch(start=str(expected[0].date()),end=str((expected[-1]+pd.Timedelta(days=1)).date()),interval='1d',auto_adjust=False,repair=True,timeout=15)
+   if fresh.empty: continue
+   fresh.index=fresh.index.tz_localize(None).normalize()
+   fresh=fresh.loc[~fresh.index.duplicated(keep='last')]
+   for day in expected:
+    if day not in fresh.index: continue
+    try: validate_sessions({t:fresh},[day])
+    except RuntimeError: continue
+    if day in d.index:
+     try:
+      validate_sessions({t:d},[day])
+      continue
+     except RuntimeError: pass
+    d=pd.concat([d.drop(index=day,errors='ignore'),fresh.loc[[day]]]).sort_index()
+    print(t,'cotacao recuperada:',day.date())
+  except Exception as exc:
+   print(t,'tentativa de recuperacao:',type(exc).__name__)
+ return d
+
 def run():
  s=json.loads(P.read_text()) if P.exists() else {'cash':500.,'position':None,'pending':None,'history':[],'orders':[],'peak':500.,'halt':False}
  data={}
@@ -32,7 +62,7 @@ def run():
   data[t]=d
   print(t, 'ultima cotacao:', d.index[-1])
   common=d.index if common is None else common.intersection(d.index)
- if common.empty: raise RuntimeError('Sem pregao comum')
+
  now=pd.Timestamp.now(tz='America/Sao_Paulo')
  cutoff=pd.Timestamp(now.date())
  if now.hour<19: cutoff-=pd.Timedelta(days=1)
@@ -41,13 +71,20 @@ def run():
  start=pd.Timestamp(s['history'][-1]['date']) if s['history'] else cutoff-pd.Timedelta(days=10)
  expected=cal.sessions_in_range(start,cutoff).tz_localize(None)
  if len(expected)==0: raise RuntimeError('Sem sessoes previstas')
- validate_sessions(data,expected if s['history'] else expected[-1:])
+ required=expected if s['history'] else expected[-1:]
+ data={t:recover_quotes(t,d,required) for t,d in data.items()}
+ try: validate_sessions(data,required)
+ except RuntimeError as exc:
+  pathlib.Path('quote_error.txt').write_text(str(exc))
+  raise
+ common=expected
+ for d in data.values(): common=common.intersection(d.index)
  common=common[common<=cutoff]
  if common.empty: raise RuntimeError('Sem pregao encerrado comum')
  day=common.max()
  data={t:d.loc[:day].copy() for t,d in data.items()}
  print('Pregao comum selecionado:',day)
- if (pd.Timestamp.now(tz='America/Sao_Paulo').date()-day.date()).days>4: raise RuntimeError('Dados antigos')
+
  days=common[common>pd.Timestamp(s['history'][-1]['date'])] if s['history'] else common[-1:]
  if s['history'] and pd.Timestamp(s['history'][-1]['date']) not in common: raise RuntimeError('Histórico fora da cobertura')
  if s['history']:

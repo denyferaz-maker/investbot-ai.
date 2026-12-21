@@ -1,8 +1,8 @@
 import streamlit as st
 import pandas as pd
 import json, pathlib, requests
-st.set_page_config(page_title='InvestBot 6.0',layout='centered')
-st.title('InvestBot 6.0 | Simulação')
+st.set_page_config(page_title='InvestBot 7.0',layout='centered')
+st.title('InvestBot 7.0 | Simulação')
 st.info('Capital virtual: R$ 500. Nenhuma ordem real. Histórico de testes e carteira diária virtual.')
 f=st.file_uploader('Resultados JSON completos (opcional)',type='json')
 p=pathlib.Path(__file__).with_name('InvestBot_5_resultados.json')
@@ -79,3 +79,19 @@ if state.exists() and not h.empty:
    st.metric('CDI bruto desde primeiro fechamento',f'R$ {cdi:.2f}')
    st.metric('Diferença frente ao CDI',f'R$ {h.iloc[-1].equity-cdi:.2f}')
   except Exception as e: st.warning(f'CDI indisponível: {e}')
+
+if state.exists():
+ from paper_report import metrics
+ m=metrics(s)
+ st.subheader('Indicadores da carteira virtual')
+ st.metric('Resultado realizado',f"R$ {m['realized']:.2f}")
+ st.metric('Queda maxima',f"{m['drawdown']:.2f}%")
+ st.metric('Operacoes encerradas',m['closed'])
+ st.metric('Taxa de acerto',f"{100*m['wins']/m['closed']:.1f}%" if m['closed'] else 'N/D')
+ if not h.empty:
+  dates=pd.to_datetime(h.date)
+  series=pd.Series(h.equity.values,index=dates)
+  for label, freq in [('Semanal','W'),('Mensal','M')]:
+   last=series.resample(freq).last().dropna()
+   st.write(label+' — variacao entre fechamentos (%)')
+   st.dataframe(last.pct_change().mul(100).dropna())

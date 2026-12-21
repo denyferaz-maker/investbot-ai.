@@ -47,7 +47,7 @@ jobs:
         run: |
           git config user.name investbot-paper
           git config user.email investbot-paper@users.noreply.github.com
-          git add paper_state.json
+          git add paper_state.json quote_cache.json
           if ! git diff --cached --quiet; then
             git commit -m "Atualizar simulacao virtual"
             git push
@@ -134,7 +134,7 @@ jobs:
           if status == "success":
               mensagem = report(json.loads(Path("paper_state.json").read_text()))
           else:
-              mensagem = "InvestBot 7.3: falha na simulacao (possivel lacuna de cotacoes). Consulte GitHub Actions. Nenhuma ordem real."
+              mensagem = "InvestBot 7.3.1: falha na simulacao (possivel lacuna de cotacoes). Consulte GitHub Actions. Nenhuma ordem real."
 
           if status != "success" and Path("quote_error.txt").exists():
               mensagem += "\n" + Path("quote_error.txt").read_text()[:2500]
@@ -150,6 +150,6 @@ jobs:
       - name: Resumo da execucao
         if: always()
         run: |
-          echo "InvestBot 7.3 - Simulacao virtual" >> "$GITHUB_STEP_SUMMARY"
+          echo "InvestBot 7.3.1 - Simulacao virtual" >> "$GITHUB_STEP_SUMMARY"
           echo "Capital inicial: R$ 500,00 virtuais" >> "$GITHUB_STEP_SUMMARY"
           echo "Status: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"

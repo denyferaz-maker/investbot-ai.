@@ -109,6 +109,22 @@ def run():
   tmp=P.with_suffix('.tmp')
   tmp.write_text(json.dumps(s,indent=2,allow_nan=False))
   tmp.replace(P)
+def rank_assets(data):
+ rows=[]
+ for t,d in data.items():
+  x=features(d); future=d.Open.shift(-6)/d.Open.shift(-1)-1
+  train=x.assign(y=(future>.002).astype(int)).loc[future.notna()].dropna()
+  if len(train)<100 or train.y.nunique()<2 or x.iloc[-1].isna().any():
+   rows.append({'ticker':t,'score':None,'eligible':False,'reason':'Dados insuficientes'})
+   continue
+  model=RandomForestClassifier(n_estimators=100,max_depth=4,min_samples_leaf=25,random_state=42,n_jobs=1)
+  model.fit(train[x.columns],train.y)
+  score=float(model.predict_proba(x.iloc[[-1]])[0,1]); z=x.iloc[-1]
+  checks={'score abaixo de 55%':score>=.55,'tendencia nao positiva':z.trend>0,'momentum nao positivo':z.mom>0,'volume insuficiente':z.volume>=1,'volatilidade elevada':z.vol<=.04}
+  failures=[k for k,v in checks.items() if not v]
+  rows.append({'ticker':t,'score':score,'eligible':not failures,'reason':'; '.join(failures) if failures else 'Filtros aprovados'})
+ return sorted(rows,key=lambda r:(r['score'] is not None,r['score'] or 0,r['ticker']),reverse=True)
+
 def step(s,data,day):
  date=str(day.date())
  p=s['position']; order=s['pending']; s['pending']=None
@@ -126,6 +142,7 @@ def step(s,data,day):
  equity=s['cash']+(p['qty']*float(data[p['ticker']].loc[day,'Close']) if p else 0)
  s['peak']=max(s['peak'],equity); s['halt']=s['halt'] or equity<=s['peak']*.95
  daily_loss=bool(s['history'] and equity<=float(s['history'][-1]['equity'])*.99)
+ ranking=[]
  reason='Sem sinal elegivel'
  if p:
   price=float(data[p['ticker']].loc[day,'Close'])
@@ -136,18 +153,12 @@ def step(s,data,day):
   elif price>=p['entry']*1.06: reason='Take profit no fechamento'
   if reason!='Manter posicao': s['pending']={'side':'SELL','ticker':p['ticker'],'reason':reason}
  elif not s['halt'] and not daily_loss:
-  candidates=[]
-  for t,d in data.items():
-   x=features(d); future=d.Open.shift(-6)/d.Open.shift(-1)-1
-   train=x.assign(y=(future>.002).astype(int)).loc[future.notna()].dropna()
-   if len(train)<100 or train.y.nunique()<2 or x.iloc[-1].isna().any(): continue
-   model=RandomForestClassifier(n_estimators=100,max_depth=4,min_samples_leaf=25,random_state=42,n_jobs=1)
-   model.fit(train[x.columns],train.y); prob=float(model.predict_proba(x.iloc[[-1]])[0,1]); z=x.iloc[-1]
-   if prob>=.55 and z.trend>0 and z.mom>0 and z.volume>=1 and z.vol<=.04: candidates.append((prob,t))
+  ranking=rank_assets(data)
+  candidates=[(r['score'],r['ticker']) for r in ranking if r['eligible']]
   if candidates:
    prob,t=max(candidates)
    reason=f'RF score {prob:.1%}; tendencia e momentum positivos; volume e volatilidade aprovados'
    s['pending']={'side':'BUY','ticker':t,'reason':reason}
  else: reason='Bloqueio patrimonial' if s['halt'] else 'Limite diario de perda de 1%'
- s['history'].append({'date':date,'equity':round(equity,2),'cash':round(s['cash'],2),'signal':s['pending'],'halt':s['halt'],'reason':reason,'daily_loss':daily_loss})
+ s['history'].append({'date':date,'equity':round(equity,2),'cash':round(s['cash'],2),'signal':s['pending'],'halt':s['halt'],'reason':reason,'daily_loss':daily_loss,'ranking':ranking})
 if __name__=='__main__': run()

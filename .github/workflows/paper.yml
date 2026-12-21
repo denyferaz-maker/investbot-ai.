@@ -27,7 +27,7 @@ jobs:
           python-version: '3.11'
 
       - name: Instalar dependencias
-        run: pip install pandas scikit-learn yfinance
+        run: pip install pandas scikit-learn yfinance exchange-calendars
 
       - name: Verificar codigo
         run: python -m py_compile paper_bot.py app.py paper_report.py
@@ -134,7 +134,7 @@ jobs:
           if status == "success":
               mensagem = report(json.loads(Path("paper_state.json").read_text()))
           else:
-              mensagem = "InvestBot 7.1: falha na simulacao. Consulte GitHub Actions. Nenhuma ordem real."
+              mensagem = "InvestBot 7.2: falha na simulacao (possivel lacuna de cotacoes). Consulte GitHub Actions. Nenhuma ordem real."
 
           telegram("sendMessage", {
               "chat_id": chat_id,
@@ -147,6 +147,6 @@ jobs:
       - name: Resumo da execucao
         if: always()
         run: |
-          echo "InvestBot 7.1 - Simulacao virtual" >> "$GITHUB_STEP_SUMMARY"
+          echo "InvestBot 7.2 - Simulacao virtual" >> "$GITHUB_STEP_SUMMARY"
           echo "Capital inicial: R$ 500,00 virtuais" >> "$GITHUB_STEP_SUMMARY"
           echo "Status: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"

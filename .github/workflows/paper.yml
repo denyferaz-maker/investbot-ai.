@@ -1,37 +1,102 @@
 name: InvestBot paper
+
 on:
   workflow_dispatch:
   schedule:
     - cron: '30 22 * * 1-5'
+
 permissions:
   contents: write
+
 concurrency:
   group: paper-bot
   cancel-in-progress: false
+
 jobs:
   simulate:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+
     steps:
       - uses: actions/checkout@v5
+
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: pip install pandas scikit-learn yfinance
-      - run: python -m py_compile paper_bot.py app.py
-      - run: python -m unittest -v test_paper_bot
-            - run: python paper_bot.py
+
+      - name: Instalar dependencias
+        run: pip install pandas scikit-learn yfinance
+
+      - name: Verificar codigo
+        run: python -m py_compile paper_bot.py app.py
+
+      - name: Executar testes
+        run: python -m unittest -v test_paper_bot
+
+      - name: Executar simulacao virtual
+        run: python paper_bot.py
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-      - run: |
+
+      - name: Salvar resultados
+        run: |
           git config user.name investbot-paper
           git config user.email investbot-paper@users.noreply.github.com
           git add paper_state.json
           if ! git diff --cached --quiet; then
-            git commit -m "Atualizar simulação virtual"
+            git commit -m "Atualizar simulacao virtual"
             git push
           fi
-      - if: always()
+
+      - name: Testar notificacao Telegram
+        if: always()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          JOB_STATUS: ${{ job.status }}
         run: |
-          echo 'Simulação virtual — consulte o histórico e os logs para verificar o resultado.' >> "$GITHUB_STEP_SUMMARY"
+          python - <<'PY'
+          import os
+          import urllib.request
+          import urllib.parse
+          import json
+
+          token = os.environ.get("TELEGRAM_BOT_TOKEN")
+          chat_id = os.environ.get("TELEGRAM_CHAT_ID")
+          status = os.environ.get("JOB_STATUS")
+
+          if not token or not chat_id:
+              raise SystemExit("Segredos do Telegram ausentes.")
+
+          mensagem = (
+              "InvestBot 6.0 Denise\n"
+              "Modo: SIMULACAO VIRTUAL\n"
+              "Capital inicial: R$ 500,00\n"
+              f"Status da execucao: {status}\n"
+              "Nenhuma operacao real autorizada."
+          )
+
+          dados = urllib.parse.urlencode({
+              "chat_id": chat_id,
+              "text": mensagem
+          }).encode()
+
+          url = f"https://api.telegram.org/bot{token}/sendMessage"
+
+          try:
+              with urllib.request.urlopen(url, dados, timeout=20) as resposta:
+                  resultado = json.loads(resposta.read())
+                  if not resultado.get("ok"):
+                      raise RuntimeError("Falha no envio")
+                  print("Notificacao Telegram enviada com sucesso.")
+          except Exception:
+              raise SystemExit("Falha na comunicacao com o Telegram.")
+          PY
+
+      - name: Resumo da execucao
+        if: always()
+        run: |
+          echo "InvestBot 6.0 - Simulacao virtual" >> "$GITHUB_STEP_SUMMARY"
+          echo "Capital inicial: R$ 500,00 virtuais" >> "$GITHUB_STEP_SUMMARY"
+          echo "Status: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"

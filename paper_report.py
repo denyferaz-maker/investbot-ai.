@@ -41,7 +41,7 @@ def report(s):
     signal=s.get('pending')
     rate=f"{100*m['wins']/m['closed']:.1f}%" if m['closed'] else 'N/D'
     lines=[
-        'InvestBot 7.3.1 Denise | SIMULAÇÃO VIRTUAL',
+        'InvestBot 7.4 Denise | SIMULAÇÃO VIRTUAL',
         'Pregão: '+(h[-1]['date'] if h else 'sem historico'),
         'Capital inicial: R$ 500,00',
         f"Patrimônio: R$ {m['equity']:.2f}",

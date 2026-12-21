@@ -1,0 +1,38 @@
+name: InvestBot strategy comparison
+on:
+  pull_request:
+    paths:
+      - strategy_eval.py
+      - test_strategy_eval.py
+      - paper_bot.py
+      - paper_report.py
+      - .github/workflows/strategy.yml
+  workflow_dispatch:
+    inputs:
+      end:
+        description: Last completed session
+        required: true
+        default: '2026-12-18'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install pandas scikit-learn yfinance exchange-calendars
+      - run: python -m unittest -v test_strategy_eval test_paper_bot test_paper_report test_backtest test_historical_eval
+      - if: github.event_name == 'workflow_dispatch'
+        env:
+          END_DATE: ${{ inputs.end }}
+        run: python strategy_eval.py --end "$END_DATE"
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy-results
+          path: strategy_results.json
+          if-no-files-found: error

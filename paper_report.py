@@ -25,6 +25,12 @@ def metrics(s):
                 wins=sum(x>0 for x in results), losses=sum(x<0 for x in results),
                 closed=len(results), realized=sum(results))
 
+def benchmark(s):
+    h=s.get('history', [])
+    if not h or not h[0].get('ibov_close') or not h[-1].get('ibov_close'):
+        return None
+    return 100*(h[-1]['ibov_close']/h[0]['ibov_close']-1)
+
 def report(s):
     m=metrics(s)
     h=s.get('history', [])
@@ -32,7 +38,7 @@ def report(s):
     signal=s.get('pending')
     rate=f"{100*m['wins']/m['closed']:.1f}%" if m['closed'] else 'N/D'
     lines=[
-        'InvestBot 7.0 Denise | SIMULACAO VIRTUAL',
+        'InvestBot 7.1 Denise | SIMULACAO VIRTUAL',
         'Pregao: '+(h[-1]['date'] if h else 'sem historico'),
         'Capital inicial: R$ 500,00',
         f"Patrimonio: R$ {m['equity']:.2f}",
@@ -47,6 +53,13 @@ def report(s):
         'Bloqueio de risco: '+('ATIVO' if s.get('halt') else 'inativo'),
         'Nenhuma operacao real autorizada.'
     ]
+    ibov=benchmark(s)
+    lines.append('Ibovespa: '+(f'{ibov:+.2f}% desde primeiro fechamento' if ibov is not None else 'N/D'))
+    if ibov is not None and h[0]['equity']:
+        relative=100*(m['equity']/h[0]['equity']-1)-ibov
+        lines.append(f'Diferenca vs Ibovespa: {relative:+.2f} p.p.')
+    if h:
+        lines.append('Motivo: '+h[-1].get('reason','Nao registrado na versao anterior'))
     for o in s.get('orders', [])[-5:]:
         lines.append(f"{o['date']} {o['side']} {o['ticker']} x {o['qty']} @ R$ {o['price']:.2f}")
     return '\n'.join(lines)

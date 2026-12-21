@@ -49,7 +49,7 @@ jobs:
             git push
           fi
 
-      - name: Testar notificacao Telegram
+      - name: Diagnosticar notificacao Telegram
         if: always()
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -58,40 +58,88 @@ jobs:
         run: |
           python - <<'PY'
           import os
+          import re
+          import json
           import urllib.request
           import urllib.parse
-          import json
+          import urllib.error
 
-          token = os.environ.get("TELEGRAM_BOT_TOKEN")
-          chat_id = os.environ.get("TELEGRAM_CHAT_ID")
-          status = os.environ.get("JOB_STATUS")
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+          chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+          status = os.environ.get("JOB_STATUS", "unknown")
 
-          if not token or not chat_id:
-              raise SystemExit("Segredos do Telegram ausentes.")
+          if not token:
+              raise SystemExit("ERRO: Token ausente.")
+
+          if not re.fullmatch(r"\d+:[A-Za-z0-9_-]+", token):
+              raise SystemExit("ERRO: Formato do token invalido. Verifique espacos e caracteres.")
+
+          if not chat_id:
+              raise SystemExit("ERRO: Chat ID ausente.")
+
+          if not re.fullmatch(r"-?\d+", chat_id):
+              raise SystemExit("ERRO: Chat ID deve ser numerico.")
+
+          print("Formato do token: OK")
+          print("Formato do Chat ID: OK")
+
+          def telegram(method, params=None):
+              url = f"https://api.telegram.org/bot{token}/{method}"
+              dados = urllib.parse.urlencode(params or {}).encode()
+
+              try:
+                  with urllib.request.urlopen(url, dados, timeout=20) as resposta:
+                      resultado = json.loads(resposta.read())
+
+                  if not resultado.get("ok"):
+                      raise SystemExit(f"ERRO: API recusou {method}.")
+
+                  return resultado
+
+              except urllib.error.HTTPError as erro:
+                  print(f"Etapa: {method}")
+                  print(f"Codigo HTTP: {erro.code}")
+
+                  if erro.code in (401, 404):
+                      print("Token invalido, revogado ou incorreto.")
+                  elif erro.code == 400:
+                      print("Requisicao invalida. Confira o Chat ID.")
+                  elif erro.code == 403:
+                      print("Bot bloqueado ou sem permissao.")
+                  elif erro.code == 429:
+                      print("Limite de requisicoes atingido.")
+                  else:
+                      print("Erro HTTP na API do Telegram.")
+
+                  raise SystemExit(1)
+
+              except urllib.error.URLError:
+                  raise SystemExit("ERRO: Falha de conexao com Telegram.")
+
+              except Exception as erro:
+                  raise SystemExit(f"ERRO: {type(erro).__name__}")
+
+          telegram("getMe")
+          print("Autenticacao do bot: OK")
+
+          telegram("getChat", {"chat_id": chat_id})
+          print("Validacao do Chat ID: OK")
 
           mensagem = (
               "InvestBot 6.0 Denise\n"
               "Modo: SIMULACAO VIRTUAL\n"
               "Capital inicial: R$ 500,00\n"
-              f"Status da execucao: {status}\n"
+              f"Status da simulacao: {status}\n"
+              "Conexao Telegram validada.\n"
               "Nenhuma operacao real autorizada."
           )
 
-          dados = urllib.parse.urlencode({
+          telegram("sendMessage", {
               "chat_id": chat_id,
               "text": mensagem
-          }).encode()
+          })
 
-          url = f"https://api.telegram.org/bot{token}/sendMessage"
-
-          try:
-              with urllib.request.urlopen(url, dados, timeout=20) as resposta:
-                  resultado = json.loads(resposta.read())
-                  if not resultado.get("ok"):
-                      raise RuntimeError("Falha no envio")
-                  print("Notificacao Telegram enviada com sucesso.")
-          except Exception:
-              raise SystemExit("Falha na comunicacao com o Telegram.")
+          print("Notificacao Telegram enviada com sucesso.")
           PY
 
       - name: Resumo da execucao

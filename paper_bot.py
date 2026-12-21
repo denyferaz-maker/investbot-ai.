@@ -7,6 +7,16 @@ TICKERS=['ITUB4.SA','PETR4.SA','VALE3.SA','BOVA11.SA','IVVB11.SA']
 def features(d):
  c=d.Close; r=c.pct_change()
  return pd.DataFrame({'mom':c.pct_change(20),'trend':c.rolling(20).mean()/c.rolling(60).mean()-1,'vol':r.rolling(20).std(),'volume':d.Volume/d.Volume.rolling(20).median(),'short':c.pct_change(5)}).replace([float('inf'),-float('inf')],float('nan'))
+def validate_sessions(data, expected):
+ missing=[]
+ for t,d in data.items():
+  for day in expected:
+   if day not in d.index:
+    missing.append(f'{t}: {day.date()} ausente')
+   elif any(not math.isfinite(float(d.loc[day,k])) or float(d.loc[day,k])<=0 for k in ('Open','Close')):
+    missing.append(f'{t}: {day.date()} preco invalido')
+ if missing: raise RuntimeError('Cotacoes incompletas: '+'; '.join(missing))
+
 def run():
  s=json.loads(P.read_text()) if P.exists() else {'cash':500.,'position':None,'pending':None,'history':[],'orders':[],'peak':500.,'halt':False}
  data={}
@@ -26,6 +36,12 @@ def run():
  now=pd.Timestamp.now(tz='America/Sao_Paulo')
  cutoff=pd.Timestamp(now.date())
  if now.hour<19: cutoff-=pd.Timedelta(days=1)
+ import exchange_calendars as xc
+ cal=xc.get_calendar('BVMF')
+ start=pd.Timestamp(s['history'][-1]['date']) if s['history'] else cutoff-pd.Timedelta(days=10)
+ expected=cal.sessions_in_range(start,cutoff).tz_localize(None)
+ if len(expected)==0: raise RuntimeError('Sem sessoes previstas')
+ validate_sessions(data,expected if s['history'] else expected[-1:])
  common=common[common<=cutoff]
  if common.empty: raise RuntimeError('Sem pregao encerrado comum')
  day=common.max()
@@ -72,15 +88,17 @@ def step(s,data,day):
  s['position']=p
  equity=s['cash']+(p['qty']*float(data[p['ticker']].loc[day,'Close']) if p else 0)
  s['peak']=max(s['peak'],equity); s['halt']=s['halt'] or equity<=s['peak']*.95
+ daily_loss=bool(s['history'] and equity<=float(s['history'][-1]['equity'])*.99)
  reason='Sem sinal elegivel'
  if p:
   price=float(data[p['ticker']].loc[day,'Close'])
   reason='Manter posicao'
   if s['halt']: reason='Bloqueio patrimonial'
+  elif daily_loss: reason='Limite diario de perda de 1% no fechamento'
   elif price<=p['entry']*.97: reason='Stop loss no fechamento'
   elif price>=p['entry']*1.06: reason='Take profit no fechamento'
   if reason!='Manter posicao': s['pending']={'side':'SELL','ticker':p['ticker'],'reason':reason}
- elif not s['halt']:
+ elif not s['halt'] and not daily_loss:
   candidates=[]
   for t,d in data.items():
    x=features(d); future=d.Open.shift(-6)/d.Open.shift(-1)-1
@@ -93,6 +111,6 @@ def step(s,data,day):
    prob,t=max(candidates)
    reason=f'RF score {prob:.1%}; tendencia e momentum positivos; volume e volatilidade aprovados'
    s['pending']={'side':'BUY','ticker':t,'reason':reason}
- else: reason='Bloqueio patrimonial'
- s['history'].append({'date':date,'equity':round(equity,2),'cash':round(s['cash'],2),'signal':s['pending'],'halt':s['halt'],'reason':reason})
+ else: reason='Bloqueio patrimonial' if s['halt'] else 'Limite diario de perda de 1%'
+ s['history'].append({'date':date,'equity':round(equity,2),'cash':round(s['cash'],2),'signal':s['pending'],'halt':s['halt'],'reason':reason,'daily_loss':daily_loss})
 if __name__=='__main__': run()

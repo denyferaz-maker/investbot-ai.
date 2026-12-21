@@ -12,4 +12,4 @@ def migrate(s):
 def adjusted_previous(s):
     row=s['history'][-1]
     event=s.get('capital_migration_v76',{})
-    return float(row['equity'])+(event.get('amount',0) if row['date']==event.get('after_date') else 0)
+    return float(row['equity'])+(event.get('amount',0) if event and row['date']==event['after_date'] else 0)

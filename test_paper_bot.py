@@ -21,4 +21,16 @@ class PaperTests(unittest.TestCase):
   x=features(d)
   self.assertAlmostEqual(x.iloc[-1].volume,1)
   pd.testing.assert_frame_equal(x.iloc[:80],features(d.iloc[:80]))
+ def test_missing_session(self):
+  from paper_bot import validate_sessions
+  day=pd.Timestamp('2026-12-18')
+  with self.assertRaisesRegex(RuntimeError,'ausente'):
+   validate_sessions({'X':pd.DataFrame(index=pd.DatetimeIndex([]))},[day])
+ def test_daily_loss(self):
+  day=pd.Timestamp('2026-12-18')
+  t='ITUB4.SA'
+  s={'cash':400.,'position':{'ticker':t,'qty':4,'entry':25.},'pending':None,'history':[{'equity':500.}], 'orders':[],'peak':500.,'halt':False}
+  step(s,{t:pd.DataFrame({'Open':[25.],'Close':[23.5]},index=[day])},day)
+  self.assertTrue(s['history'][-1]['daily_loss'])
+  self.assertEqual(s['pending']['side'],'SELL')
 if __name__=='__main__': unittest.main()

@@ -1,0 +1,33 @@
+name: InvestBot hybrid evaluation
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      end:
+        description: Last completed session
+        required: true
+        default: '2026-12-18'
+permissions:
+  contents: read
+jobs:
+  hybrid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install pandas scikit-learn yfinance exchange-calendars
+      - run: python -m unittest -v test_v76 test_strategy_eval test_paper_bot test_paper_report test_backtest test_historical_eval
+      - if: github.event_name == 'workflow_dispatch'
+        env:
+          END_DATE: ${{ inputs.end }}
+        run: python hybrid_eval.py --end "$END_DATE"
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hybrid-results
+          path: hybrid_results.json
+          if-no-files-found: error

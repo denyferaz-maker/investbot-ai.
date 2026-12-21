@@ -49,4 +49,10 @@ class PaperTests(unittest.TestCase):
   result=recover_quotes('X',old,days,fetch=lambda **kw:pd.DataFrame())
   with self.assertRaisesRegex(RuntimeError,'ausente'):
    validate_sessions({'X':result},days)
+ def test_rank_insufficient(self):
+  from paper_bot import rank_assets
+  d=pd.DataFrame({'Open':[25.]*80,'Close':[25.]*80,'Volume':[100]*80})
+  r=rank_assets({'X':d})
+  self.assertFalse(r[0]['eligible'])
+  self.assertIsNone(r[0]['score'])
 if __name__=='__main__': unittest.main()

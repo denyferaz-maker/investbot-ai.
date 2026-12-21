@@ -1,0 +1,30 @@
+name: InvestBot historical evaluation
+on:
+  workflow_dispatch:
+    inputs:
+      end:
+        description: Last completed historical date (YYYY-MM-DD)
+        required: true
+        default: '2026-12-18'
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install pandas scikit-learn yfinance exchange-calendars
+      - run: python -m unittest -v test_historical_eval
+      - name: Run isolated historical evaluation
+        env:
+          END_DATE: ${{ inputs.end }}
+        run: python historical_eval.py --end "$END_DATE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: historical-results
+          path: historical_results.json
+          if-no-files-found: error

@@ -1,0 +1,55 @@
+"""Relatorio da carteira virtual; nenhuma ordem real."""
+import json
+from pathlib import Path
+
+def metrics(s):
+    h=s.get('history', [])
+    equity=float(h[-1]['equity']) if h else 500.
+    buys={}
+    results=[]
+    for o in s.get('orders', []):
+        t=o['ticker']
+        if o['side']=='BUY':
+            buys[t]=o
+        elif o['side']=='SELL' and t in buys:
+            b=buys.pop(t)
+            if b['qty']==o['qty']:
+                results.append(o['qty']*(o['price']*.999-b['price']*1.001))
+    peak=500.
+    dd=0.
+    for row in h:
+        peak=max(peak,row['equity'])
+        dd=max(dd,1-row['equity']/peak)
+    return dict(equity=equity, cash=s['cash'], profit=equity-500,
+                return_pct=(equity/500-1)*100, drawdown=dd*100,
+                wins=sum(x>0 for x in results), losses=sum(x<0 for x in results),
+                closed=len(results), realized=sum(results))
+
+def report(s):
+    m=metrics(s)
+    h=s.get('history', [])
+    p=s.get('position')
+    signal=s.get('pending')
+    rate=f"{100*m['wins']/m['closed']:.1f}%" if m['closed'] else 'N/D'
+    lines=[
+        'InvestBot 7.0 Denise | SIMULACAO VIRTUAL',
+        'Pregao: '+(h[-1]['date'] if h else 'sem historico'),
+        'Capital inicial: R$ 500,00',
+        f"Patrimonio: R$ {m['equity']:.2f}",
+        f"Caixa: R$ {m['cash']:.2f}",
+        f"Resultado total: R$ {m['profit']:+.2f} ({m['return_pct']:+.2f}%)",
+        f"Resultado realizado: R$ {m['realized']:+.2f}",
+        f"Operacoes encerradas: {m['closed']} | ganhos: {m['wins']} | perdas: {m['losses']}",
+        'Taxa de acerto: '+rate,
+        f"Queda maxima: {m['drawdown']:.2f}%",
+        'Posicao: '+(f"{p['ticker']} x {p['qty']}" if p else 'nenhuma'),
+        'Proximo sinal: '+(f"{signal['side']} {signal['ticker']}" if signal else 'nenhum'),
+        'Bloqueio de risco: '+('ATIVO' if s.get('halt') else 'inativo'),
+        'Nenhuma operacao real autorizada.'
+    ]
+    for o in s.get('orders', [])[-5:]:
+        lines.append(f"{o['date']} {o['side']} {o['ticker']} x {o['qty']} @ R$ {o['price']:.2f}")
+    return '\n'.join(lines)
+
+if __name__=='__main__':
+    print(report(json.loads(Path('paper_state.json').read_text())))

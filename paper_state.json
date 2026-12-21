@@ -1,5 +1,5 @@
 {
-  "cash": 500.0,
+  "cash": 1000.0,
   "position": null,
   "pending": null,
   "history": [
@@ -23,6 +23,11 @@
     }
   ],
   "orders": [],
-  "peak": 500.0,
-  "halt": false
+  "peak": 1000.0,
+  "halt": false,
+  "initial_capital": 1000.0,
+  "capital_migration_v76": {
+    "amount": 500.0,
+    "after_date": "2026-12-18"
+  }
 }

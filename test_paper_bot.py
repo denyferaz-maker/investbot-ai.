@@ -55,4 +55,26 @@ class PaperTests(unittest.TestCase):
   r=rank_assets({'X':d})
   self.assertFalse(r[0]['eligible'])
   self.assertIsNone(r[0]['score'])
+ def test_cache_exact_date(self):
+  from paper_bot import merge_cached, validate_sessions
+  days=pd.date_range('2026-12-17',periods=2)
+  d=pd.DataFrame({'Open':[25.],'Close':[26.]},index=days[:1])
+  cache={'X':{'2026-12-17':{'Open':99.,'Close':99.},'2026-12-18':{'Open':27.,'Close':28.}}}
+  result=merge_cached('X',d,days,cache)
+  validate_sessions({'X':result},days)
+  self.assertEqual(result.loc[days[0],'Open'],25.)
+  self.assertEqual(result.loc[days[1],'Close'],28.)
+  with self.assertRaisesRegex(RuntimeError,'ausente'):
+   validate_sessions({'X':merge_cached('X',d,days,{})},days)
+ def test_recovery_expands_window(self):
+  from paper_bot import recover_quotes, validate_sessions
+  day=pd.Timestamp('2026-12-18')
+  calls=[]
+  def fetch(**kw):
+   calls.append(kw)
+   if len(calls)==1: return pd.DataFrame()
+   return pd.DataFrame({'Open':[25.],'Close':[26.]},index=[day])
+  result=recover_quotes('X',pd.DataFrame(index=pd.DatetimeIndex([])),[day],fetch=fetch)
+  validate_sessions({'X':result},[day])
+  self.assertLess(calls[1]['start'],calls[0]['start'])
 if __name__=='__main__': unittest.main()

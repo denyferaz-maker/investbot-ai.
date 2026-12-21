@@ -41,7 +41,7 @@ def report(s):
     signal=s.get('pending')
     rate=f"{100*m['wins']/m['closed']:.1f}%" if m['closed'] else 'N/D'
     lines=[
-        'InvestBot 7.2.1 Denise | SIMULAÇÃO VIRTUAL',
+        'InvestBot 7.3 Denise | SIMULAÇÃO VIRTUAL',
         'Pregão: '+(h[-1]['date'] if h else 'sem historico'),
         'Capital inicial: R$ 500,00',
         f"Patrimônio: R$ {m['equity']:.2f}",
@@ -63,6 +63,11 @@ def report(s):
         lines.append(f'Diferenca vs Ibovespa: {relative:+.2f} p.p.')
     if h:
         lines.append('Motivo: '+h[-1].get('reason','Nao registrado na versao anterior'))
+    if h and h[-1].get('ranking'):
+        lines.append('Ranking (score RF, nao probabilidade validada):')
+        for r in h[-1]['ranking']:
+            score = 'N/D' if r['score'] is None else f"{r['score']:.1%}"
+            lines.append(f"{r['ticker']}: {score} | {r['reason']}")
     for o in s.get('orders', [])[-5:]:
         lines.append(f"{o['date']} {o['side']} {o['ticker']} x {o['qty']} @ R$ {o['price']:.2f}")
     if h and h[-1].get('daily_loss'): lines.append('ALERTA: limite diário atingido no fechamento; saída na próxima abertura, se houver posição.')

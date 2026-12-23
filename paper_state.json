@@ -104,6 +104,48 @@
         }
       ],
       "ibov_close": 165944.875
+    },
+    {
+      "date": "2026-12-23",
+      "equity": 1000.0,
+      "cash": 1000.0,
+      "signal": null,
+      "halt": false,
+      "reason": "Sem sinal elegivel",
+      "daily_loss": false,
+      "ranking": [
+        {
+          "ticker": "IVVB11.SA",
+          "score": 0.5754497927049121,
+          "eligible": false,
+          "reason": "momentum nao positivo; volume insuficiente"
+        },
+        {
+          "ticker": "PETR4.SA",
+          "score": 0.5439505753585399,
+          "eligible": false,
+          "reason": "score abaixo de 55%; tendencia nao positiva; momentum nao positivo"
+        },
+        {
+          "ticker": "BOVA11.SA",
+          "score": 0.5335449928302076,
+          "eligible": false,
+          "reason": "score abaixo de 55%; tendencia nao positiva; volume insuficiente"
+        },
+        {
+          "ticker": "ITUB4.SA",
+          "score": 0.5181433099823567,
+          "eligible": false,
+          "reason": "score abaixo de 55%; tendencia nao positiva; momentum nao positivo; volume insuficiente"
+        },
+        {
+          "ticker": "VALE3.SA",
+          "score": 0.41513546197083834,
+          "eligible": false,
+          "reason": "score abaixo de 55%; tendencia nao positiva; momentum nao positivo; volume insuficiente"
+        }
+      ],
+      "ibov_close": 166987.4375
     }
   ],
   "orders": [],

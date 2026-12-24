@@ -103,7 +103,7 @@
           "reason": "score abaixo de 55%; tendencia nao positiva; momentum nao positivo; volume insuficiente"
         }
       ],
-      "ibov_close": 165944.875
+      "ibov_close": 165945.0
     },
     {
       "date": "2026-12-23",
@@ -145,7 +145,7 @@
           "reason": "score abaixo de 55%; tendencia nao positiva; momentum nao positivo; volume insuficiente"
         }
       ],
-      "ibov_close": 166987.4375
+      "ibov_close": 166987.0
     }
   ],
   "orders": [],

@@ -33,7 +33,7 @@ jobs:
         run: python -m py_compile paper_bot.py app.py paper_report.py backtest.py
 
       - name: Executar testes
-        run: python -m unittest -v test_paper_bot test_paper_report test_backtest test_historical_eval test_v76
+        run: python -m unittest -v test_paper_bot test_paper_report test_backtest test_historical_eval test_v76 test_v77 test_monitor_v78
 
       - name: Executar simulacao virtual
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -132,7 +132,10 @@ jobs:
           from paper_report import report
           from pathlib import Path
           if status == "success":
-              mensagem = report(json.loads(Path("paper_state.json").read_text()))
+              state = json.loads(Path("paper_state.json").read_text())
+              from monitor_v78 import lines, fetch_rates
+              cache = json.loads(Path("quote_cache.json").read_text()) if Path("quote_cache.json").exists() else {}
+              mensagem = report(state) + "\n\n" + "\n".join(lines(state, cache, fetch_rates(state)))
           else:
               mensagem = "InvestBot 7.6: falha na simulacao (possivel lacuna de cotacoes). Consulte GitHub Actions. Nenhuma ordem real."
 
@@ -150,6 +153,6 @@ jobs:
       - name: Resumo da execucao
         if: always()
         run: |
-          echo "InvestBot 7.6 - Simulacao virtual" >> "$GITHUB_STEP_SUMMARY"
+          echo "InvestBot 7.8 - Monitoramento virtual" >> "$GITHUB_STEP_SUMMARY"
           echo "Capital alvo: R$ 1.000,00 virtuais (aporte condicionado)" >> "$GITHUB_STEP_SUMMARY"
           echo "Status: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"

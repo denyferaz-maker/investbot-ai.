@@ -188,6 +188,23 @@ def compare(data, days, rates, end):
                              'CDI gross hypothetical accrual; not a guaranteed product return.'])
     return result
 
+def continuous_data(data, required, days):
+    """Evaluation sessions are mandatory. Only an incomplete *warm-up* may be shortened."""
+    validate_sessions(data, days)
+    warm_days=required[required<days[0]]
+    bad=set()
+    for t,d in data.items():
+        for day in warm_days:
+            try:
+                validate_sessions({t:d},[day])
+            except (RuntimeError,ValueError,TypeError,KeyError):
+                bad.add(day)
+    keep=required[required>max(bad)] if bad else required
+    if len(keep[keep<days[0]])<180:
+        raise ValueError('Aquecimento continuo insuficiente; nao simular com lacunas')
+    validate_sessions(data,keep)
+    return {t:d.loc[keep] for t,d in data.items()}, keep, sorted(bad)
+
 def run(end):
     import exchange_calendars as xc
     import yfinance as yf
@@ -205,8 +222,10 @@ def run(end):
         if d.empty: raise RuntimeError('Sem cotacao: '+t)
         d.index=d.index.tz_localize(None).normalize()
         d=d.loc[~d.index.duplicated(keep='last')].sort_index()
-        data[t]=recover_quotes(t,d,required).loc[required]
-    validate_sessions(data,required)
+        data[t]=recover_quotes(t,d,required)
+    data,used,warm_gaps=continuous_data(data,required,days)
+    if warm_gaps:
+        print('Aquecimento encurtado por lacunas (fora da avaliacao):', [str(x.date()) for x in warm_gaps])
     rates=None
     url='https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados?formato=json&dataInicial='+start.strftime('%d/%m/%Y')+'&dataFinal='+end.strftime('%d/%m/%Y')
     try:
@@ -215,7 +234,10 @@ def run(end):
         if rates.index.has_duplicates: rates=None
     except Exception:
         print('CDI indisponivel; relatorio sem rendimento hipotetico.')
-    return compare(data,days,rates,end)
+    result=compare(data,days,rates,end)
+    result['warmup_start']=str(used[0].date())
+    result['warmup_gaps']=[str(x.date()) for x in warm_gaps]
+    return result
 
 if __name__=='__main__':
     import argparse

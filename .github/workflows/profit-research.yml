@@ -1,0 +1,30 @@
+name: InvestBot 7.9 profit research
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'profit_eval.py'
+      - 'test_profit_eval.py'
+      - '.github/workflows/profit-research.yml'
+permissions:
+  contents: read
+jobs:
+  research:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'investbot-v79-pesquisa-lucro'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install pandas scikit-learn yfinance exchange-calendars
+      - run: python -m py_compile profit_eval.py test_profit_eval.py
+      - run: python -m unittest -v test_profit_eval test_paper_bot test_paper_report test_v76 test_v77
+      - name: Pesquisa histórica, sem envio ou alteração da carteira
+        run: python profit_eval.py --end 2026-12-23
+      - uses: actions/upload-artifact@v4
+        with:
+          name: profit-results
+          path: profit_results.json
+          if-no-files-found: error

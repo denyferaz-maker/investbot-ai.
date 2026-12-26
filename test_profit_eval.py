@@ -1,7 +1,7 @@
 import unittest, math
 import numpy as np
 import pandas as pd
-from profit_eval import BASE,CONFIGS,Config,indicators,ml_scores,rank,prepare,simulate,select,benchmark
+from profit_eval import BASE,CONFIGS,Config,indicators,ml_scores,rank,prepare,simulate,select,benchmark,continuous_data
 
 class ProfitTests(unittest.TestCase):
     def setUp(self):
@@ -47,6 +47,18 @@ class ProfitTests(unittest.TestCase):
         self.assertAlmostEqual(b['cdi_gross_pct'],100*((1+.0001)**(len(self.days)-1)-1))
         self.assertIsNone(benchmark(self.data,self.days,rates.drop(self.days[4]))['cdi_gross_pct'])
         self.assertAlmostEqual(b['bova11_price_pct'],100*(self.d.Close.loc[self.days[-1]]/self.d.Close.loc[self.days[0]]-1))
+
+    def test_warm_gap_not_evaluation_gap(self):
+        required=self.idx[:290]
+        bad=self.idx[10]
+        data={**self.data,'PETR4.SA':self.d.drop(bad)}
+        result,used,gaps=continuous_data(data,required,self.days)
+        self.assertEqual(gaps,[bad])
+        self.assertEqual(used[0],self.idx[11])
+        self.assertTrue(all(d.index.equals(used) for d in result.values()))
+        data['PETR4.SA']=data['PETR4.SA'].drop(self.days[3])
+        with self.assertRaises(RuntimeError):
+            continuous_data(data,required,self.days)
 
     def test_market_filter(self):
         day=self.days[0]

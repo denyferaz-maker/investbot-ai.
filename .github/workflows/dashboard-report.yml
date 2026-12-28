@@ -1,0 +1,22 @@
+name: InvestBot dashboard tests
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app.py'
+      - 'dashboard_metrics.py'
+      - 'test_dashboard_metrics.py'
+      - '.github/workflows/dashboard-report.yml'
+permissions:
+  contents: read
+jobs:
+  reporting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m py_compile app.py dashboard_metrics.py
+      - run: python -m unittest -v test_dashboard_metrics test_paper_report

@@ -3,7 +3,7 @@ import pandas as pd
 import json, pathlib, requests
 st.set_page_config(page_title='InvestBot 7.1',layout='centered')
 st.title('InvestBot 7.1 | Simulação')
-st.info('Capital virtual: R$ 500. Nenhuma ordem real. Histórico de testes e carteira diária virtual.')
+st.info('Histórico de testes: capital inicial de R$ 500. A carteira diária tem capital e indicadores próprios, abaixo. Nenhuma ordem real.')
 f=st.file_uploader('Resultados JSON completos (opcional)',type='json')
 p=pathlib.Path(__file__).with_name('InvestBot_5_resultados.json')
 r=json.load(f if f else p.open())
@@ -49,9 +49,16 @@ state=pathlib.Path(__file__).with_name('paper_state.json')
 if state.exists():
  s=json.loads(state.read_text())
  h=pd.DataFrame(s['history'])
+ from dashboard_metrics import dashboard_metrics, cdi_balance
+ dm=dashboard_metrics(s)
  if not h.empty:
-  st.metric('Patrimônio da simulação diária',f"R$ {h.iloc[-1].equity:.2f}")
+  st.metric('Patrimônio da simulação diária',f"R$ {dm['equity']:.2f}")
+  st.metric('Capital virtual aportado',f"R$ {dm['capital']:.2f}")
+  st.metric('Resultado virtual (sem aporte)',f"R$ {dm['profit']:+.2f}")
+  if dm['contribution']:
+   st.caption(f"Aporte virtual de R$ {dm['contribution']:.2f} após o fechamento de {dm['after_date']}. Não é lucro.")
   st.caption('Último pregão processado: '+str(h.iloc[-1].date))
+  st.caption('Patrimônio por fechamento, incluindo aportes; este gráfico não é rentabilidade.')
   st.line_chart(h.set_index('date').equity)
   st.dataframe(h)
  st.write('Posição:',s['position'])
@@ -63,7 +70,7 @@ st.caption('Fonte experimental Yahoo Finance, não oficial B3. Sem garantia de d
 
 if state.exists() and not h.empty:
  st.metric('Saldo disponível',f"R$ {s['cash']:.2f}")
- st.metric('Retorno da carteira diária',f"{(h.iloc[-1].equity/500-1)*100:.2f}%")
+ st.metric('Retorno da carteira diária (sem aportes)', f"{dm['return_pct']:+.2f}%" if dm['return_pct'] is not None else 'N/D')
  st.write('Bloqueio de risco:', 'Ativo' if s['halt'] else 'Inativo')
  st.download_button('Baixar relatório diário',h.to_csv(index=False),'investbot_diario.csv','text/csv')
  if st.button('Comparar carteira diária com CDI'):
@@ -74,10 +81,11 @@ if state.exists() and not h.empty:
    d=pd.DataFrame(resp.json())
    d['data']=pd.to_datetime(d.data,dayfirst=True)
    rates=pd.to_numeric(d.valor)/100
-   if d.data.duplicated().any() or not rates.between(0,.01).all() or not set(pd.to_datetime(h.date)).issubset(set(d.data)): raise ValueError('Cobertura ou taxas inválidas')
-   cdi=500*(1+rates[d.data>a]).prod()
-   st.metric('CDI bruto desde primeiro fechamento',f'R$ {cdi:.2f}')
-   st.metric('Diferença frente ao CDI',f'R$ {h.iloc[-1].equity-cdi:.2f}')
+   if d.data.duplicated().any() or not rates.between(0,.01).all() or not set(pd.to_datetime(h.date.iloc[1:])).issubset(set(d.data)): raise ValueError('Cobertura ou taxas inválidas')
+   cdi=cdi_balance(s,dict(zip(d.data.dt.strftime('%Y-%m-%d'),rates)))
+   st.metric('CDI bruto com os mesmos aportes',f'R$ {cdi:.2f}')
+   st.metric('Diferença frente ao CDI',f"R$ {dm['equity']-cdi:.2f}")
+   st.caption(f'Comparação de {a.date()} a {b.date()}, desde o primeiro fechamento, mesmos aportes, sem impostos.')
   except Exception as e: st.warning(f'CDI indisponível: {e}')
 
 if state.exists():
@@ -90,16 +98,18 @@ if state.exists():
  st.metric('Taxa de acerto',f"{100*m['wins']/m['closed']:.1f}%" if m['closed'] else 'N/D')
  if not h.empty:
   dates=pd.to_datetime(h.date)
-  series=pd.Series(h.equity.values,index=dates)
-  for label, freq in [('Semanal','W'),('Mensal','M')]:
-   last=series.resample(freq).last().dropna()
-   st.write(label+' — variacao entre fechamentos (%)')
-   st.dataframe(last.pct_change().mul(100).dropna())
+  series=pd.Series(dm['index'],dtype=float)
+  series.index=pd.to_datetime(series.index)
+  for label, freq in [('Semanal','W-FRI'),('Mensal','M')]:
+   last=series.groupby(series.index.to_period(freq)).last()
+   last.index=last.index.astype(str)
+   st.write(label+' — retorno sem aportes entre fechamentos disponíveis (%)')
+   st.dataframe(last.pct_change(fill_method=None).mul(100).dropna())
 
 if state.exists():
  from paper_report import benchmark
  ibov=benchmark(s)
  st.metric('Ibovespa desde primeiro fechamento',f'{ibov:+.2f}%' if ibov is not None else 'N/D')
  if not h.empty and 'ibov_close' in h and h.iloc[0].get('ibov_close',0)>0:
-  st.line_chart(pd.DataFrame({'Carteira':100*h.equity/h.iloc[0].equity,'Ibovespa':100*h.ibov_close/h.iloc[0].ibov_close,'Data':h.date}).set_index('Data'))
+  st.line_chart(pd.DataFrame({'Carteira (sem aportes)':h.date.map(dm['index']),'Ibovespa':100*h.ibov_close/h.iloc[0].ibov_close,'Data':h.date}).set_index('Data'))
  st.caption('Indice de referencia via Yahoo Finance; base 100 no primeiro fechamento, sem custos de replicacao.')

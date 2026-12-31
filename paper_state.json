@@ -271,7 +271,7 @@
           "reason": "score abaixo de 55%; tendencia nao positiva; momentum nao positivo; volume insuficiente"
         }
       ],
-      "ibov_close": 168104.046875
+      "ibov_close": 168104.0
     }
   ],
   "orders": [],
